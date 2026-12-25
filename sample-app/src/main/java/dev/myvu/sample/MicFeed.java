@@ -60,6 +60,27 @@ final class MicFeed extends Thread {
     @Override
     public void run() {
         AudioRecord mic = null;
+        java.io.File test = new java.io.File("/data/data/dev.myvu.sample/files/speech.raw");
+        if (test.canRead()) {
+            try (java.io.InputStream in = new java.io.FileInputStream(test)) {
+                SdkLog.log("TEST: speech from a file");
+                byte[] chunk = new byte[CHUNK_BYTES];
+                long next = System.currentTimeMillis();
+                while (!stopped) {
+                    int n = in.read(chunk);
+                    if (n <= 0) { java.util.Arrays.fill(chunk, (byte) 0); n = chunk.length; }
+                    if (level(chunk, n) > LOUD) loudMs += 100;
+                    out.write(chunk, 0, n);
+                    next += 100;
+                    Thread.sleep(Math.max(0, next - System.currentTimeMillis()));
+                }
+            } catch (Exception e) {
+                SdkLog.log("TEST: file ended " + e);
+            } finally {
+                try { out.close(); } catch (IOException ignored) { }
+            }
+            return;
+        }
         try {
             int size = Math.max(CHUNK_BYTES * 10, AudioRecord.getMinBufferSize(
                     SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, ENCODING));

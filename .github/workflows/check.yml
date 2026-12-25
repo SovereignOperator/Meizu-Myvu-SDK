@@ -1,0 +1,43 @@
+name: Check
+on:
+  push:
+    branches: ['work/**']
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_USER_HOME: /home/runner/android-user
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Hardware speed for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Fetch the emulator in the background
+        run: |
+          nohup bash -c 'yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager emulator platform-tools "system-images;android-34;google_apis;x86_64" > sdk.log 2>&1; echo done > sdk.done' > /dev/null 2>&1 &
+      - name: Tests and build
+        run: |
+          mkdir -p shots "$ANDROID_USER_HOME"
+          chmod +x gradlew
+          ./gradlew :myvu-core:testDebugUnitTest :myvu-ai:testDebugUnitTest :sample-app:testDebugUnitTest :sample-app:assembleDebug --stacktrace > shots/gradle.txt 2>&1 || { tail -60 shots/gradle.txt; exit 1; }
+          ls -la "$ANDROID_USER_HOME"; tail -3 shots/gradle.txt
+      - name: A voice and a fake microphone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pulseaudio pulseaudio-utils sox flite > /dev/null
+          sudo apt-get install -y -qq libttspico-utils > /dev/null || echo "no pico voice, using flite"
+      - name: Talk to the app
+        run: bash ci/run.sh
+      - name: Keep the pictures
+        if: always()
+        run: |
+          git config user.name check; git config user.email check@localhost
+          git add -f shots; git commit -q -m "pictures" || true
+          git push -q origin HEAD:work/captions-pictures --force
