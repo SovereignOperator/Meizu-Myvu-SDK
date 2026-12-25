@@ -3,6 +3,7 @@ package dev.myvu.sample;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -29,6 +30,10 @@ public class MyvuService extends Service {
     public static final String ACTION_STOP = "dev.myvu.sample.STOP";
     public static final String EXTRA_MAC = "mac";
 
+    static final String PREFS = "myvu";
+    /** Address of the last glasses found, shown on the details screen. */
+    static final String PREF_MAC = "mac";
+
     private static final String CHANNEL_ID = "myvu-connection";
     private static final int NOTIF_ID = 1;
 
@@ -47,7 +52,13 @@ public class MyvuService extends Service {
             client.addListener(new MyvuClient.Listener() {
                 @Override
                 public void onConnectionStateChanged(ConnectionState state) {
-                    updateNotification(state.name());
+                    updateNotification(describe(state));
+                }
+
+                @Override
+                public void onGlassesDiscovered(String mac) {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString(PREF_MAC, mac).apply();
                 }
             });
         }
@@ -63,7 +74,7 @@ public class MyvuService extends Service {
             return START_NOT_STICKY;
         }
 
-        startForeground(NOTIF_ID, buildNotification("Connecting..."));
+        startForeground(NOTIF_ID, buildNotification(describe(ConnectionState.CONNECTING)));
         String mac = intent != null ? intent.getStringExtra(EXTRA_MAC) : null;
         if (mac != null) client.connect(mac); else client.connectAutoSearch();
         // START_STICKY: the OS restarts us after being killed, and onCreate
@@ -87,6 +98,16 @@ public class MyvuService extends Service {
 
     // --------------------------------------------------------- notification
 
+    private static String describe(ConnectionState state) {
+        switch (state) {
+            case READY: return "Connected";
+            case IDLE: return "Not connected";
+            case FAILED: return "Couldn't connect. Wake the glasses and try again.";
+            case CONNECTING: return "Looking for your glasses";
+            default: return "Found them, connecting";
+        }
+    }
+
     private void updateNotification(String text) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.notify(NOTIF_ID, buildNotification(text));
@@ -99,6 +120,10 @@ public class MyvuService extends Service {
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
                 .setOngoing(true)
+                .setContentIntent(PendingIntent.getActivity(this, 0,
+                        new Intent(this, MainActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        PendingIntent.FLAG_IMMUTABLE))
                 .build();
     }
 

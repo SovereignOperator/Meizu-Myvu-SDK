@@ -499,6 +499,8 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
             pairing = null;
         }
         sppUuid = null;
+        prompterPending = false;
+        prompterSerial++;
         // Bond keys are per-session; a new BLE bond derives fresh ones. Drop them
         // so a late profile-state event can't resend with a stale key.
         bondKey = null;
@@ -924,6 +926,7 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
             if (m.needCallback != 0) sendOn(transport, session.seq.ackFrame(m));
             // Answer anything that needs a reply (launch-app, time sync, AI).
             inbound.handle(body);
+            checkPrompterReply(body);
             dispatchRaw(body);
             // Surface each embedded JSON object the SDK does not itself consume
             // (AI triggers are dispatched from the InboundRouter callback). This
@@ -1139,6 +1142,12 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
     }
 
     private void sendActionNow(String actionJson, String targetPkg, String sourcePkg) {
+        sendActionNow(actionJson, targetPkg, sourcePkg, truncate(actionJson, 120));
+    }
+
+    /** @param logAs what the log says instead of the message, for private content */
+    private void sendActionNow(String actionJson, String targetPkg, String sourcePkg,
+                               String logAs) {
         RelaySession session = activeSession();
         Transport transport = activeTransport();
         if (session == null || !session.ready) {
@@ -1148,38 +1157,136 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
         sendOn(transport, session.seq.dataFrame(
                 session.appLayer.buildSendActionBody(actionJson, targetPkg, sourcePkg)));
         SdkLog.log("-> action msgId=" + session.seq.getOutId()
-                + (transport != null ? " [relay] " : " [ble] ") + truncate(actionJson, 120));
+                + (transport != null ? " [relay] " : " [ble] ") + logAs);
     }
 
     // ------------------------------------------------------- feature API
 
+    // Opening the prompter takes two messages, and the glasses throw the second
+    // one away if the prompter is not on screen yet. A fixed 400ms wait is enough
+    // when it is warm but not on the first open after power-on: the lens spun and
+    // then said "Prompt failed", with the text lost. So the text goes out as soon
+    // as the glasses report glass_tici_started, and is re-sent on a timer until
+    // they confirm it with send_content_reply. Connection thread only.
+
+    /** Gap before each send: the original 400ms, then 1.5s, 3s and 5.5s after opening. */
+    private static final long[] PROMPTER_SEND_GAPS_MS = {
+            Teleprompter.OPEN_TO_CONTENT_DELAY_MS, 1100, 1500, 2500};
+    /** The prompter only opens over the relay, which comes up seconds after BLE. */
+    private static final long PROMPTER_RELAY_WAIT_MS = 8000;
+    private static final long PROMPTER_RELAY_POLL_MS = 400;
+
+    private String prompterText;
+    private String prompterTitle;
+    /** What went out last; differs from prompterText while a change is waiting. */
+    private String prompterSentText;
+    /** True from the open request until the glasses confirm the text (or we give up). */
+    private boolean prompterPending;
+    private int prompterSends;
+    /** Bumped by every open, so timers from an earlier one do nothing. */
+    private int prompterSerial;
+
     /**
-     * Opens the teleprompter. Two messages 400ms apart, both sourced from the
-     * tici package -- the content is dropped if the app has not come up yet.
+     * Opens the teleprompter with this text, waiting for the relay and for the
+     * prompter itself rather than assuming either is ready.
      */
     public void openTeleprompter(final String text, final String title) {
         conn.post(new Runnable() {
             @Override
             public void run() {
-                try {
-                    sendActionNow(Teleprompter.buildOpen(text, title),
-                            AppLayer.PKG_LAUNCHER, AppLayer.PKG_TICI);
-                    conn.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                sendActionNow(Teleprompter.buildContent(text, title),
-                                        AppLayer.PKG_LAUNCHER, AppLayer.PKG_TICI);
-                            } catch (Exception e) {
-                                SdkLog.error("teleprompter content failed", e);
-                            }
-                        }
-                    }, Teleprompter.OPEN_TO_CONTENT_DELAY_MS);
-                } catch (Exception e) {
-                    SdkLog.error("teleprompter open failed", e);
-                }
+                prompterText = text;
+                prompterTitle = title;
+                prompterPending = true;
+                prompterSends = 0;
+                openPrompter(++prompterSerial, 0);
             }
         });
+    }
+
+    /**
+     * Replaces the text of the prompter that is already open, without relaunching
+     * it. While it is still opening, the pending send picks up the new text.
+     */
+    public void updateTeleprompter(final String text, final String title) {
+        conn.post(new Runnable() {
+            @Override
+            public void run() {
+                prompterText = text;
+                prompterTitle = title;
+                if (!prompterPending) sendPrompterContent();
+            }
+        });
+    }
+
+    private void openPrompter(final int serial, final long waitedMs) {
+        if (serial != prompterSerial || !prompterPending) return;
+        if (activeTransport() == null && state == ConnectionState.READY
+                && waitedMs < PROMPTER_RELAY_WAIT_MS) {
+            if (waitedMs == 0) {
+                SdkLog.log("waiting for the second Bluetooth link before opening the prompter");
+                if (supervisor != null) supervisor.wake();
+            }
+            conn.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    openPrompter(serial, waitedMs + PROMPTER_RELAY_POLL_MS);
+                }
+            }, PROMPTER_RELAY_POLL_MS);
+            return;
+        }
+        try {
+            sendActionNow(Teleprompter.buildOpen(prompterText, prompterTitle),
+                    AppLayer.PKG_LAUNCHER, AppLayer.PKG_TICI);
+        } catch (Exception e) {
+            prompterPending = false;
+            SdkLog.error("teleprompter open failed", e);
+            return;
+        }
+        schedulePrompterSend(serial, 0);
+    }
+
+    /** Sends the text after gap {@code index}, then keeps going until it is confirmed. */
+    private void schedulePrompterSend(final int serial, final int index) {
+        if (index >= PROMPTER_SEND_GAPS_MS.length) {
+            prompterPending = false;
+            return;
+        }
+        conn.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (serial != prompterSerial || !prompterPending) return;
+                sendPrompterContent();
+                schedulePrompterSend(serial, index + 1);
+            }
+        }, PROMPTER_SEND_GAPS_MS[index]);
+    }
+
+    private void sendPrompterContent() {
+        if (prompterText == null) return;
+        prompterSends++;
+        prompterSentText = prompterText;
+        try {
+            // Captions are other people's words too, so only their length is logged.
+            sendActionNow(Teleprompter.buildContent(prompterText, prompterTitle),
+                    AppLayer.PKG_LAUNCHER, AppLayer.PKG_TICI,
+                    "prompter text, " + prompterText.length() + " characters");
+        } catch (Exception e) {
+            SdkLog.error("teleprompter content failed", e);
+        }
+    }
+
+    /** Reacts to the prompter's own replies; see the note above the fields. */
+    private void checkPrompterReply(String body) {
+        if (!prompterPending) return;
+        if (Teleprompter.isContentReply(body)) {
+            // A reply that arrives before we have sent anything is for an older text.
+            if (prompterSends == 0) return;
+            prompterPending = false;
+            // The text may have changed while the first version was on its way.
+            if (!prompterText.equals(prompterSentText)) sendPrompterContent();
+        } else if (Teleprompter.isStarted(body)) {
+            sendPrompterContent();
+        }
     }
 
     public void teleprompterHighlight(final int index, final String title) {

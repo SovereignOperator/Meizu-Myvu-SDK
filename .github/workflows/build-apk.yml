@@ -2,6 +2,7 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,11 +19,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build debug APK (no AI keys)
+      - name: Run the tests, then build the debug APK (no AI keys)
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           chmod +x gradlew
-          ./gradlew :sample-app:assembleDebug --stacktrace
+          ./gradlew :myvu-core:testDebugUnitTest :myvu-ai:testDebugUnitTest \
+              :sample-app:testDebugUnitTest :sample-app:assembleDebug --stacktrace
 
       - name: Rename APK
         run: cp sample-app/build/outputs/apk/debug/sample-app-debug.apk MYVU-Sample.apk
@@ -33,3 +35,4 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: MYVU Sample build ${{ github.run_number }}
           files: MYVU-Sample.apk
+          body: ${{ github.event.head_commit.message }}

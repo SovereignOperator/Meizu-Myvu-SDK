@@ -10,8 +10,10 @@ android {
         applicationId 'dev.myvu.sample'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '0.1.0'
+        // Each published build gets its own number, shown at the bottom of the screen.
+        def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode build
+        versionName "0.2.0 (build ${build})"
 
         // Optional AI keys. Set claudeApiKey / groqApiKey in your ~/.gradle/
         // gradle.properties (or -P flags) to enable the assistant; empty keys
@@ -48,9 +50,10 @@ android {
 
 dependencies {
     implementation project(':myvu-core')
-    implementation project(':myvu-nav')
     implementation project(':myvu-ai')
 
     implementation libs.appcompat
     implementation libs.material
+
+    testImplementation libs.junit
 }

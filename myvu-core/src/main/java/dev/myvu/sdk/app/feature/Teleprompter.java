@@ -26,6 +26,19 @@ public final class Teleprompter {
     public static final long OPEN_TO_CONTENT_DELAY_MS = 400;
     private static final String DEFAULT_TITLE = "Prompter";
 
+    /** The glasses send this once the prompter is on screen and can take text. */
+    private static final String REPLY_STARTED = "glass_tici_started";
+    /** The glasses send this when a send_content message reached the prompter. */
+    private static final String REPLY_CONTENT = "send_content_reply";
+
+    public static boolean isStarted(String inboundBody) {
+        return inboundBody != null && inboundBody.contains(REPLY_STARTED);
+    }
+
+    public static boolean isContentReply(String inboundBody) {
+        return inboundBody != null && inboundBody.contains(REPLY_CONTENT);
+    }
+
     public static String fileKeyFor(String title) {
         return "1/" + title;
     }
