@@ -1,0 +1,150 @@
+Downloading https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%..............100%
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :myvu-core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :myvu-core:preBuild UP-TO-DATE
+> Task :myvu-core:preDebugBuild UP-TO-DATE
+> Task :myvu-core:generateDebugResValues
+> Task :myvu-core:generateDebugResources
+> Task :myvu-core:packageDebugResources
+> Task :myvu-core:preDebugUnitTestBuild UP-TO-DATE
+> Task :myvu-ai:preBuild UP-TO-DATE
+> Task :myvu-ai:preDebugBuild UP-TO-DATE
+> Task :myvu-core:javaPreCompileDebug
+> Task :myvu-core:javaPreCompileDebugUnitTest
+> Task :myvu-ai:generateDebugResValues
+> Task :myvu-ai:generateDebugResources
+> Task :myvu-ai:packageDebugResources
+> Task :myvu-ai:preDebugUnitTestBuild UP-TO-DATE
+> Task :myvu-core:parseDebugLocalResources
+> Task :myvu-ai:javaPreCompileDebug
+> Task :myvu-ai:javaPreCompileDebugUnitTest
+> Task :myvu-ai:parseDebugLocalResources
+> Task :myvu-ai:processDebugJavaRes NO-SOURCE
+> Task :myvu-ai:processDebugUnitTestJavaRes NO-SOURCE
+> Task :sample-app:preBuild UP-TO-DATE
+> Task :sample-app:preDebugBuild UP-TO-DATE
+> Task :sample-app:generateDebugBuildConfig
+> Task :sample-app:javaPreCompileDebug
+> Task :myvu-ai:generateDebugRFile
+> Task :myvu-core:generateDebugRFile
+> Task :myvu-ai:compileDebugLibraryResources
+> Task :myvu-core:generateDebugUnitTestStubRFile
+> Task :myvu-ai:generateDebugUnitTestStubRFile
+> Task :myvu-core:compileDebugLibraryResources
+> Task :sample-app:generateDebugResValues
+> Task :myvu-core:writeDebugAarMetadata
+> Task :myvu-ai:writeDebugAarMetadata
+> Task :myvu-core:compileDebugKotlin
+> Task :sample-app:mapDebugSourceSetPaths
+
+> Task :myvu-core:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :myvu-core:bundleLibCompileToJarDebug
+> Task :myvu-core:bundleLibRuntimeToJarDebug
+> Task :myvu-core:processDebugJavaRes
+> Task :myvu-core:compileDebugUnitTestKotlin NO-SOURCE
+> Task :myvu-core:compileDebugUnitTestJavaWithJavac
+> Task :myvu-core:processDebugUnitTestJavaRes
+> Task :myvu-core:testDebugUnitTest
+
+> Task :myvu-ai:compileDebugJavaWithJavac
+Note: /home/runner/work/Meizu-Myvu-SDK/Meizu-Myvu-SDK/myvu-ai/src/main/java/dev/myvu/sdk/ai/TtsPlayer.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :myvu-ai:bundleLibRuntimeToJarDebug
+> Task :myvu-ai:bundleLibCompileToJarDebug
+> Task :sample-app:checkDebugAarMetadata
+> Task :myvu-ai:compileDebugUnitTestJavaWithJavac
+> Task :myvu-ai:testDebugUnitTest
+> Task :sample-app:generateDebugResources
+> Task :sample-app:packageDebugResources
+> Task :sample-app:createDebugCompatibleScreenManifests
+> Task :myvu-ai:extractDeepLinksDebug
+> Task :sample-app:parseDebugLocalResources
+> Task :myvu-core:extractDeepLinksDebug
+> Task :sample-app:extractDeepLinksDebug
+> Task :sample-app:preDebugUnitTestBuild UP-TO-DATE
+> Task :sample-app:javaPreCompileDebugUnitTest
+> Task :sample-app:processDebugJavaRes NO-SOURCE
+> Task :sample-app:processDebugUnitTestJavaRes NO-SOURCE
+> Task :sample-app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :myvu-ai:mergeDebugShaders
+> Task :myvu-ai:compileDebugShaders NO-SOURCE
+> Task :myvu-ai:generateDebugAssets UP-TO-DATE
+> Task :myvu-ai:packageDebugAssets
+> Task :myvu-ai:processDebugManifest
+> Task :myvu-core:processDebugManifest
+> Task :myvu-core:mergeDebugShaders
+> Task :sample-app:processDebugMainManifest
+> Task :sample-app:mergeDebugResources
+> Task :sample-app:processDebugManifest
+> Task :myvu-core:compileDebugShaders NO-SOURCE
+> Task :myvu-core:generateDebugAssets UP-TO-DATE
+> Task :myvu-core:packageDebugAssets
+> Task :sample-app:mergeDebugShaders
+> Task :sample-app:compileDebugShaders NO-SOURCE
+> Task :sample-app:generateDebugAssets UP-TO-DATE
+> Task :sample-app:mergeDebugAssets
+> Task :sample-app:desugarDebugFileDependencies
+> Task :sample-app:processDebugManifestForPackage
+> Task :sample-app:compressDebugAssets
+> Task :sample-app:mergeDebugStartupProfile
+> Task :sample-app:checkDebugDuplicateClasses
+> Task :sample-app:mergeDebugJavaResource
+> Task :sample-app:processDebugResources
+> Task :myvu-ai:bundleLibRuntimeToDirDebug
+
+> Task :sample-app:compileDebugJavaWithJavac
+Note: /home/runner/work/Meizu-Myvu-SDK/Meizu-Myvu-SDK/sample-app/src/main/java/dev/myvu/sample/MyvuService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :sample-app:bundleDebugClassesToRuntimeJar
+> Task :sample-app:bundleDebugClassesToCompileJar
+> Task :sample-app:dexBuilderDebug
+> Task :sample-app:compileDebugUnitTestJavaWithJavac
+> Task :sample-app:mergeExtDexDebug
+> Task :sample-app:testDebugUnitTest
+> Task :sample-app:mergeDebugGlobalSynthetics
+> Task :myvu-ai:mergeDebugJniLibFolders
+> Task :myvu-core:bundleLibRuntimeToDirDebug
+> Task :myvu-ai:mergeDebugNativeLibs NO-SOURCE
+> Task :myvu-ai:copyDebugJniLibsProjectOnly
+> Task :myvu-core:mergeDebugJniLibFolders
+> Task :myvu-core:mergeDebugNativeLibs NO-SOURCE
+> Task :myvu-core:copyDebugJniLibsProjectOnly
+> Task :sample-app:mergeDebugJniLibFolders
+> Task :sample-app:mergeDebugNativeLibs NO-SOURCE
+> Task :sample-app:mergeProjectDexDebug
+> Task :sample-app:stripDebugDebugSymbols NO-SOURCE
+> Task :sample-app:validateSigningDebug
+> Task :sample-app:writeDebugAppMetadata
+> Task :sample-app:writeDebugSigningConfigVersions
+> Task :sample-app:mergeLibDexDebug
+> Task :sample-app:packageDebug
+> Task :sample-app:createDebugApkListingFileRedirect
+> Task :sample-app:assembleDebug
+
+[Incubating] Problems report is available at: file:///home/runner/work/Meizu-Myvu-SDK/Meizu-Myvu-SDK/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 27s
+86 actionable tasks: 86 executed

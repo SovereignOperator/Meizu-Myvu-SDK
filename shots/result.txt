@@ -1,0 +1,59 @@
+new install: Performing Streamed Install
+Success
+
+total 776
+drwxrwx--x 2 u0_a192 u0_a192   4096 2026-12-25 07:53 .
+drwx------ 6 u0_a192 u0_a192   4096 2026-12-25 07:53 ..
+-rw------- 1 u0_a192 u0_a192     24 2026-12-25 07:53 profileInstalled
+-rw-r--r-- 1 u0_a192 u0_a192 762752 2026-12-25 07:53 speech.raw
+0 Getting your phone's speech pack. This happens once.
+1 Getting your phone's speech pack. This happens once.
+2 Getting your phone's speech pack. This happens once.
+dialog -> tap True
+after download: ['Show on my glasses', 'Live captions', 'This phone listens and shows what it hears on the lens. It only listens while this screen is open. Let people know when you use it.', 'Start captions', '✓ Cards', 'Smooth', "Cards: a fresh card every 2 seconds. Smooth: words flow in, but it's experimental.", 'Your phone will download its speech pack soon. Try again in a few minutes.', 'Hello there. This is a test of live captions on my glasses.&#10;I would like to see whether every word or']
+[before] sounds other apps started: 6
+    AudioPlaybackConfiguration piid:103 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2763 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 t
+    12-25 07:53:21:715 new player piid:87 uid/pid:1000/519 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 ta
+    12-25 07:53:23:069 new player piid:95 uid/pid:10168/836 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 t
+    12-25 07:53:33:664 new player piid:103 uid/pid:10128/2763 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null 
+    12-25 07:54:46:545 new player piid:111 uid/pid:10168/836 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null s
+    12-25 07:54:46:546 player piid:111 new AudioAttributes:AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+[new] try 0: Listening. Your voice stays on this phone. | in the mountains is cold today, but the sky is clear.&#10;Thank you for listening, Goodbye.
+[new] sounds other apps started: 6
+    AudioPlaybackConfiguration piid:103 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2763 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 t
+    12-25 07:53:21:715 new player piid:87 uid/pid:1000/519 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 ta
+    12-25 07:53:23:069 new player piid:95 uid/pid:10168/836 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 t
+    12-25 07:53:33:664 new player piid:103 uid/pid:10128/2763 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null 
+    12-25 07:54:46:545 new player piid:111 uid/pid:10168/836 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null s
+    12-25 07:54:46:546 player piid:111 new AudioAttributes:AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+[new] app log:
+07:53:44.309  captions: listening without breaks
+07:53:44.322  TEST: speech from a file
+07:54:00.330  captions stopped: Captions are off.
+07:54:03.589  captions: listening without breaks
+07:54:03.596  TEST: speech from a file
+07:54:16.391  captions stopped: Captions are off.
+07:54:19.674  TEST: speech from a file
+07:54:19.673  captions: listening without breaks
+07:54:31.940  captions stopped: Captions are off.
+07:54:35.217  captions: listening without breaks
+07:54:35.221  TEST: speech from a file
+07:54:53.149  captions: listening without breaks
+07:54:53.150  TEST: speech from a file
+07:55:02.854  captions stopped: Your phone will download its speech pack soon. Try again in a few minutes.
+07:55:36.199  captions: listening without breaks
+07:55:36.336  TEST: speech from a file
+07:56:13.723  captions stopped: Captions are off.
+
+crash: False
+old build 6 install: Performing Streamed Install
+Success
+[old] Starting...
+[old] sounds other apps started: 6
+    AudioPlaybackConfiguration piid:103 deviceId:0 type:android.media.MediaPlayer u/pid:10128/2763 state:idle attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 t
+    12-25 07:53:21:715 new player piid:87 uid/pid:1000/519 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 ta
+    12-25 07:53:23:069 new player piid:95 uid/pid:10168/836 type:android.media.SoundPool attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 t
+    12-25 07:53:33:664 new player piid:103 uid/pid:10128/2763 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null 
+    12-25 07:54:46:545 new player piid:111 uid/pid:10168/836 type:android.media.MediaPlayer attr:AudioAttributes: usage=USAGE_UNKNOWN content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null s
+    12-25 07:54:46:546 player piid:111 new AudioAttributes:AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null
+no phone sound recorded [Errno 2] No such file or directory: 'shots/new-phone.wav'
