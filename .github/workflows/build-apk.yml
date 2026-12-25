@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      ANDROID_USER_HOME: /home/runner/android-user
     steps:
       - uses: actions/checkout@v5
 
@@ -19,9 +21,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Android only installs an update over an app signed with the same key. The
+      # build makes a key when there is none; keeping it lets the next one update.
+      - name: Reuse the signing key
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/android-user/debug.keystore
+          key: debug-signing-key-1
+
       - name: Run the tests, then build the debug APK (no AI keys)
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
+          mkdir -p "$ANDROID_USER_HOME"
           chmod +x gradlew
           ./gradlew :myvu-core:testDebugUnitTest :myvu-ai:testDebugUnitTest \
               :sample-app:testDebugUnitTest :sample-app:assembleDebug --stacktrace

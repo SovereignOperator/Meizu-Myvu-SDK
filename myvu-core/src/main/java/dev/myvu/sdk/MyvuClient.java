@@ -921,7 +921,7 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
             }
 
             String body = new String(m.msgBody, StandardCharsets.UTF_8);
-            SdkLog.log("<- msgId=" + m.msgId + " " + truncate(body, 200));
+            logInbound(m.msgId, body);
             // The glasses re-send indefinitely until acknowledged.
             if (m.needCallback != 0) sendOn(transport, session.seq.ackFrame(m));
             // Answer anything that needs a reply (launch-app, time sync, AI).
@@ -940,6 +940,21 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
             return;
         }
         SdkLog.trace("<- relay msgType=" + m.msgType + " msgId=" + m.msgId);
+    }
+
+    private static final java.util.regex.Pattern SERIAL_FIELDS =
+            java.util.regex.Pattern.compile("(\"(?:glassSN|serial_number)\":\")[^\"]*");
+
+    private static void logInbound(int msgId, String body) {
+        // The glasses report their own usage every minute; it buries everything else.
+        if (body.contains("\"event_tracking\"")) {
+            SdkLog.trace("<- msgId=" + msgId + " usage report");
+            return;
+        }
+        String readable = SERIAL_FIELDS.matcher(body).replaceAll("$1(hidden)")
+                .replaceAll("[^\\x20-\\x7E]", "");
+        SdkLog.log("<- msgId=" + msgId + " "
+                + truncate(readable, body.contains("\"tici\"") ? 700 : 200));
     }
 
     // --------------------------------------------------------- init burst
@@ -1178,8 +1193,6 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
 
     private String prompterText;
     private String prompterTitle;
-    /** What went out last; differs from prompterText while a change is waiting. */
-    private String prompterSentText;
     /** True from the open request until the glasses confirm the text (or we give up). */
     private boolean prompterPending;
     private int prompterSends;
@@ -1189,6 +1202,10 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
     /**
      * Opens the teleprompter with this text, waiting for the relay and for the
      * prompter itself rather than assuming either is ready.
+     *
+     * To change the text, call this again. Confirmed on hardware: the prompter
+     * takes exactly one send_content per opening and never answers a second one,
+     * while opening it again works every time, in about a third of a second.
      */
     public void openTeleprompter(final String text, final String title) {
         conn.post(new Runnable() {
@@ -1199,21 +1216,6 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
                 prompterPending = true;
                 prompterSends = 0;
                 openPrompter(++prompterSerial, 0);
-            }
-        });
-    }
-
-    /**
-     * Replaces the text of the prompter that is already open, without relaunching
-     * it. While it is still opening, the pending send picks up the new text.
-     */
-    public void updateTeleprompter(final String text, final String title) {
-        conn.post(new Runnable() {
-            @Override
-            public void run() {
-                prompterText = text;
-                prompterTitle = title;
-                if (!prompterPending) sendPrompterContent();
             }
         });
     }
@@ -1264,7 +1266,6 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
     private void sendPrompterContent() {
         if (prompterText == null) return;
         prompterSends++;
-        prompterSentText = prompterText;
         try {
             // Captions are other people's words too, so only their length is logged.
             sendActionNow(Teleprompter.buildContent(prompterText, prompterTitle),
@@ -1282,8 +1283,6 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
             // A reply that arrives before we have sent anything is for an older text.
             if (prompterSends == 0) return;
             prompterPending = false;
-            // The text may have changed while the first version was on its way.
-            if (!prompterText.equals(prompterSentText)) sendPrompterContent();
         } else if (Teleprompter.isStarted(body)) {
             sendPrompterContent();
         }
@@ -1411,6 +1410,29 @@ public class MyvuClient implements BleTransport.Listener, RelaySupervisor.Delega
         } catch (Exception e) {
             SdkLog.error("could not build the notification", e);
         }
+    }
+
+    /** @param sender the name shown on the card, in place of the default one */
+    public void showNotification(String title, String body, String sender) {
+        try {
+            sendAction(AppLayer.buildNotificationAction(title, body, sender));
+        } catch (Exception e) {
+            SdkLog.error("could not build the notification", e);
+        }
+    }
+
+    /**
+     * Sends an action whose content is private: the log only gets {@code logAs}.
+     * Safe to call from any thread.
+     */
+    public void sendPrivateAction(final String actionJson, final String targetPkg,
+                                  final String sourcePkg, final String logAs) {
+        conn.post(new Runnable() {
+            @Override
+            public void run() {
+                sendActionNow(actionJson, targetPkg, sourcePkg, logAs);
+            }
+        });
     }
 
     // -- small builders, each swallowing the (unreachable) JSONException ------

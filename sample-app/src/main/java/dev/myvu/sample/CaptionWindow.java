@@ -11,9 +11,11 @@ package dev.myvu.sample;
 final class CaptionWindow {
 
     /** Longest text shown at once. */
-    static final int MAX_CHARS = 140;
+    static final int MAX_CHARS = 110;
     /** How much of the newest text stays visible after a jump. */
-    static final int KEEP_CHARS = 70;
+    static final int KEEP_CHARS = 45;
+    /** After a jump to the start of a sentence there must be this much room to grow. */
+    private static final int ROOM_CHARS = 35;
     /** Finished text kept in memory; anything older is forgotten. */
     private static final int HISTORY_CHARS = 2000;
 
@@ -50,8 +52,16 @@ final class CaptionWindow {
         if (!live.isEmpty()) all = all.isEmpty() ? live : all + '\n' + live;
         // A revised guess can be shorter than the last one.
         if (start > all.length()) start = 0;
-        if (all.length() - start > MAX_CHARS) start = nextWord(all, all.length() - KEEP_CHARS);
+        if (all.length() - start > MAX_CHARS) start = nextStart(all);
         return all.substring(start).trim();
+    }
+
+    /** The earliest sentence that leaves room to grow, or else just the newest words. */
+    private static int nextStart(String all) {
+        int from = all.length() - (MAX_CHARS - ROOM_CHARS);
+        int newline = all.indexOf('\n', Math.max(0, from - 1));
+        return newline >= 0 && newline + 1 < all.length()
+                ? newline + 1 : nextWord(all, all.length() - KEEP_CHARS);
     }
 
     boolean isEmpty() {

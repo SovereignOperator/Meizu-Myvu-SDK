@@ -48,8 +48,33 @@ public class CaptionWindowTest {
             if (before != null && !shown.startsWith(before)) jumps++;
             before = shown;
         }
-        // 1000 characters with 70 new ones per jump: about 13, not 200.
+        // 1000 characters with 65 new ones per jump: about 14, not 200.
         assertTrue("jumped " + jumps + " times", jumps > 5 && jumps < 20);
+    }
+
+    @Test
+    public void startsAtASentenceWhenItCan() {
+        CaptionWindow w = new CaptionWindow();
+        w.finish("Hello there. This is a test of live captions on my glasses.");
+        w.text();
+        String second = "I would like to see whether every word arrives after a pause";
+        for (int i = 1; i <= second.length(); i++) {
+            w.setLive(second.substring(0, i));
+            String shown = w.text();
+            assertTrue(shown, shown.startsWith("Hello there.") || shown.startsWith("I would like"));
+        }
+        assertEquals(second, w.text());
+    }
+
+    @Test
+    public void keepsTheLastSentenceWhileTheNextOneBegins() {
+        CaptionWindow w = new CaptionWindow();
+        w.finish("This first sentence is long enough to push everything out of the window soon.");
+        w.text();
+        w.finish("Here is the second one.");
+        w.text();
+        w.setLive("And a third");
+        assertEquals("Here is the second one.\nAnd a third", w.text());
     }
 
     @Test

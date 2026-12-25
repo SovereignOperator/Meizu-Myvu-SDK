@@ -71,14 +71,14 @@ public class MainActivity extends AppCompatActivity
     private static final int REQUEST_MIC = 2;
     private static final int LOG_LINES_SHOWN = 80;
 
-    // Prompter documents are keyed by title, so captions never mix with other text.
+    // Prompter documents are keyed by title.
     private static final String TITLE_WORDS = "Words";
-    private static final String TITLE_CAPTIONS = "Captions";
     private static final String TITLE_DEMO = "Demo";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private CaptionController captions;
+    private CaptionDisplay lens;
     /** Set once the user agrees to the standard speech service; forgotten on restart. */
     private boolean standardSpeechAllowed;
     private ConnectionState shownState;
@@ -92,6 +92,10 @@ public class MainActivity extends AppCompatActivity
     private Button captionButton;
     private TextView captionStatus;
     private TextView captionText;
+    private Button cardsButton;
+    private Button streamButton;
+    private Button musicButton;
+    private EditText senderBox;
     private LinearLayout details;
     private Button detailsButton;
     private EditText macBox;
@@ -136,7 +140,8 @@ public class MainActivity extends AppCompatActivity
     protected void onStop() {
         // Never listen while the app is out of sight.
         captions.stop("Captions stopped because you left the app.");
-        prefs.edit().putString("words", wordsBox.getText().toString()).apply();
+        prefs.edit().putString("words", wordsBox.getText().toString())
+                .putString("sender", sender()).apply();
         handler.removeCallbacks(statusTick);
         handler.removeCallbacks(logTick);
         LOG.removeListener(this);
@@ -204,8 +209,8 @@ public class MainActivity extends AppCompatActivity
         connectButton.setText(button);
         for (View v : needGlasses) v.setAlpha(s == ConnectionState.READY ? 1f : 0.45f);
 
-        // The prompter closed when the link dropped, so open it again.
-        if (justConnected && captions.isRunning()) openCaptionsOnLens();
+        // Whatever was on the lens went away with the link.
+        if (justConnected && captions.isRunning()) lens.show(captions.currentText());
     }
 
     private static String describeGlasses() {
@@ -320,20 +325,58 @@ public class MainActivity extends AppCompatActivity
         hideKeyboard();
         captionText.setVisibility(View.GONE);
         captionStatus.setText("Starting...");
+        lens = newDisplay();
         captions.start(stayOnPhone);
         if (!captions.isRunning()) return;
         captionButton.setText("Stop captions");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (state() == ConnectionState.READY) {
-            openCaptionsOnLens();
-        } else {
+        lens.show(captions.currentText());
+        if (state() != ConnectionState.READY) {
             toast("No glasses connected, so captions show here only");
         }
     }
 
-    private void openCaptionsOnLens() {
+    private CaptionDisplay newDisplay() {
+        return prefs.getBoolean("stream", false)
+                ? new CaptionDisplay.Stream() : new CaptionDisplay.Cards();
+    }
+
+    /** Can be changed while captions run, to compare the two. */
+    private void chooseStyle(boolean stream) {
+        if (prefs.getBoolean("stream", false) == stream) return;
+        prefs.edit().putBoolean("stream", stream).apply();
+        paintStyle();
+        if (!captions.isRunning()) return;
+        lens.close("Switching...");
+        lens = newDisplay();
+        lens.show(captions.currentText());
+    }
+
+    private void paintStyle() {
+        boolean stream = prefs.getBoolean("stream", false);
+        cardsButton.setText(stream ? "Cards" : "\u2713 Cards");
+        streamButton.setText(stream ? "\u2713 Smooth" : "Smooth");
+        cardsButton.setTextColor(stream ? MUTED : ACCENT);
+        streamButton.setTextColor(stream ? ACCENT : MUTED);
+    }
+
+    private void toggleMusicTouch() {
+        boolean on = !prefs.getBoolean(MyvuService.PREF_MUSIC_TOUCH, false);
+        prefs.edit().putBoolean(MyvuService.PREF_MUSIC_TOUCH, on).apply();
+        paintMusicTouch();
         MyvuClient c = client();
-        if (c != null) c.openTeleprompter(captions.currentText(), TITLE_CAPTIONS);
+        if (c != null && c.state() == ConnectionState.READY) c.setMusicTpControl(on);
+    }
+
+    private void paintMusicTouch() {
+        musicButton.setText(prefs.getBoolean(MyvuService.PREF_MUSIC_TOUCH, false)
+                ? "Music taps: on" : "Music taps: off");
+    }
+
+    /** The name on notifications the glasses show. */
+    private String sender() {
+        String name = senderBox.getText().toString().trim();
+        return name.isEmpty() ? "Scout" : name;
     }
 
     @Override
@@ -345,10 +388,7 @@ public class MainActivity extends AppCompatActivity
     public void onCaptionText(String text) {
         captionText.setText(text);
         captionText.setVisibility(View.VISIBLE);
-        MyvuClient c = client();
-        if (c != null && c.state() == ConnectionState.READY) {
-            c.updateTeleprompter(text, TITLE_CAPTIONS);
-        }
+        lens.show(text);
     }
 
     @Override
@@ -356,10 +396,7 @@ public class MainActivity extends AppCompatActivity
         captionStatus.setText(why);
         captionButton.setText("Start captions");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        MyvuClient c = client();
-        if (c != null && c.state() == ConnectionState.READY) {
-            c.updateTeleprompter("Captions are off.", TITLE_CAPTIONS);
-        }
+        lens.close("Captions are off.");
     }
 
     // ---------------------------------------------------------- permissions
@@ -495,6 +532,12 @@ public class MainActivity extends AppCompatActivity
                 + "Let people know when you use it.", 16, MUTED), spaced(4));
         captionButton = button("Start captions", true, v -> onCaptionButton());
         cap.addView(captionButton, spaced(10));
+        cardsButton = button("Cards", false, v -> chooseStyle(false));
+        streamButton = button("Smooth", false, v -> chooseStyle(true));
+        cap.addView(row(cardsButton, streamButton), spaced(8));
+        cap.addView(label("Cards: a fresh card every 2 seconds. "
+                + "Smooth: words flow in, but it's experimental.", 14, MUTED), spaced(4));
+        paintStyle();
         captionStatus = label("Captions are off.", 16, MUTED);
         cap.addView(captionStatus, spaced(8));
         captionText = label("", 18, TEXT);
@@ -507,7 +550,8 @@ public class MainActivity extends AppCompatActivity
         tests.addView(label("Close the prompter on the glasses before you test a notification. "
                 + "It blocks them while it is open.", 16, MUTED), spaced(4));
         tests.addView(row(
-                test("Notification", c -> c.showNotification("MYVU", "Hello from your phone")),
+                test("Notification", c -> c.showNotification(
+                        "Test", "Hello from your phone", sender())),
                 test("Demo text", c -> c.openTeleprompter(
                         "This is a test.\nThe text on your glasses came from your phone.",
                         TITLE_DEMO))), spaced(10));
@@ -517,6 +561,11 @@ public class MainActivity extends AppCompatActivity
         tests.addView(row(
                 test("Sync time", MyvuClient::syncTime),
                 test("Trackpad click", MyvuClient::trackpadClick)), spaced(8));
+        musicButton = button("", false, v -> toggleMusicTouch());
+        paintMusicTouch();
+        tests.addView(musicButton, spaced(8));
+        tests.addView(label("Off: taps on the glasses no longer ask for music.", 14, MUTED),
+                spaced(4));
         page.addView(tests, spaced(16));
 
         // Details, for fixing problems
@@ -524,8 +573,13 @@ public class MainActivity extends AppCompatActivity
         page.addView(detailsButton, spaced(16));
         details = card("Details");
         details.setVisibility(View.GONE);
+        details.addView(label("Name on notifications:", 16, MUTED), spaced(4));
+        senderBox = field("Scout");
+        senderBox.setSingleLine(true);
+        senderBox.setText(prefs.getString("sender", "Scout"));
+        details.addView(senderBox, spaced(8));
         details.addView(label("Only needed if the search can't find your glasses:", 16, MUTED),
-                spaced(4));
+                spaced(14));
         macBox = field("Like AA:BB:CC:DD:EE:FF");
         macBox.setSingleLine(true);
         macBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
