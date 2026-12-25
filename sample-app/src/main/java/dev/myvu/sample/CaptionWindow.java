@@ -11,9 +11,9 @@ package dev.myvu.sample;
 final class CaptionWindow {
 
     /** Longest text shown at once. */
-    static final int MAX_CHARS = 140;
+    static final int MAX_CHARS = 110;
     /** How much of the newest text stays visible after a jump. */
-    static final int KEEP_CHARS = 70;
+    static final int KEEP_CHARS = 45;
     /** Finished text kept in memory; anything older is forgotten. */
     private static final int HISTORY_CHARS = 2000;
 

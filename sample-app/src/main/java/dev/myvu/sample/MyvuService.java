@@ -33,6 +33,8 @@ public class MyvuService extends Service {
     static final String PREFS = "myvu";
     /** Address of the last glasses found, shown on the details screen. */
     static final String PREF_MAC = "mac";
+    /** Whether the glasses' touch panel controls music. Off, it stops nagging about it. */
+    static final String PREF_MUSIC_TOUCH = "music_touch";
 
     private static final String CHANNEL_ID = "myvu-connection";
     private static final int NOTIF_ID = 1;
@@ -53,6 +55,7 @@ public class MyvuService extends Service {
                 @Override
                 public void onConnectionStateChanged(ConnectionState state) {
                     updateNotification(describe(state));
+                    if (state == ConnectionState.READY) applySettings();
                 }
 
                 @Override
@@ -94,6 +97,14 @@ public class MyvuService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    /** The glasses forget this when they restart, so it is sent on every connect. */
+    private void applySettings() {
+        MyvuClient c = client;
+        if (c == null) return;
+        c.setMusicTpControl(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean(PREF_MUSIC_TOUCH, false));
     }
 
     // --------------------------------------------------------- notification

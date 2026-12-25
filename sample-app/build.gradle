@@ -13,7 +13,7 @@ android {
         // Each published build gets its own number, shown at the bottom of the screen.
         def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionCode build
-        versionName "0.2.0 (build ${build})"
+        versionName "0.3.0 (build ${build})"
 
         // Optional AI keys. Set claudeApiKey / groqApiKey in your ~/.gradle/
         // gradle.properties (or -P flags) to enable the assistant; empty keys

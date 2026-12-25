@@ -48,7 +48,7 @@ public class CaptionWindowTest {
             if (before != null && !shown.startsWith(before)) jumps++;
             before = shown;
         }
-        // 1000 characters with 70 new ones per jump: about 13, not 200.
+        // 1000 characters with 65 new ones per jump: about 14, not 200.
         assertTrue("jumped " + jumps + " times", jumps > 5 && jumps < 20);
     }
 

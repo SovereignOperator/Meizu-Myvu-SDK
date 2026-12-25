@@ -12,8 +12,11 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 
+import androidx.annotation.NonNull;
+
 import dev.myvu.sdk.util.SdkLog;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -21,8 +24,10 @@ import java.util.Locale;
  * Live captions: the PHONE's microphone listens, Android turns the speech into
  * text, and the newest words are handed to the caller to put on the lens.
  *
- * Android's recogniser stops after each pause, so this starts it again until
- * {@link #stop} is called. Main thread only.
+ * It prefers to record by itself and feed the speech engine without a break
+ * ({@link MicFeed}). If the engine cannot do that, it falls back to letting the
+ * engine use the microphone, which stops after each pause and has to be started
+ * again. Main thread only.
  */
 final class CaptionController {
 
@@ -34,9 +39,14 @@ final class CaptionController {
         void onCaptionsStopped(String why);
     }
 
-    /** The lens is slow to redraw, so changes are bundled. */
-    private static final long MIN_UPDATE_GAP_MS = 700;
+    /** The words change many times a second; that is more than anyone can read. */
+    private static final long MIN_UPDATE_GAP_MS = 300;
     private static final int MAX_FAILURES = 5;
+    /** Somebody talked this long without a single word coming back: it is not working. */
+    private static final int DEAF_AFTER_LOUD_MS = 6000;
+    private static final long DEAF_CHECK_MS = 1000;
+    /** A speech pack download that shows no sign of life for this long needs the user. */
+    private static final long DOWNLOAD_SILENCE_MS = 20000;
     /** An error this soon after starting means the recogniser is not really working. */
     private static final long INSTANT_ERROR_MS = 700;
 
@@ -48,6 +58,12 @@ final class CaptionController {
     private CaptionWindow window = new CaptionWindow();
     private boolean running;
     private boolean onPhone;
+    private MicFeed mic;
+    /** Cleared for good once the engine shows it cannot listen without breaks. */
+    private boolean canFeed = Build.VERSION.SDK_INT >= 33;
+    private boolean heardWords;
+    /** Times in a row that feeding the engine failed before any word came back. */
+    private int feedFailures;
     /** The standard service is asked to work offline first; cleared if it cannot. */
     private boolean preferOffline;
     private int failures;
@@ -65,6 +81,29 @@ final class CaptionController {
         @Override
         public void run() {
             showNow();
+        }
+    };
+
+    /** Switches to the simple way of listening if feeding the engine gets us nothing. */
+    private final Runnable deafCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (!running || mic == null || heardWords) return;
+            if (mic.loudMs() >= DEAF_AFTER_LOUD_MS) {
+                stopFeeding("no words after " + mic.loudMs() / 1000 + "s of sound");
+                listenAgain(200);
+            } else {
+                main.postDelayed(this, DEAF_CHECK_MS);
+            }
+        }
+    };
+
+    /** Some phones only ask permission to download when captions start again. */
+    private final Runnable downloadStuck = new Runnable() {
+        @Override
+        public void run() {
+            stop("Your phone needs its speech pack. Tap Start captions again, "
+                    + "and tap Download if it asks.");
         }
     };
 
@@ -112,6 +151,7 @@ final class CaptionController {
         running = false;
         main.removeCallbacks(listen);
         main.removeCallbacks(show);
+        main.removeCallbacks(downloadStuck);
         dropRecognizer();
         SdkLog.log("captions stopped: " + why);
         listener.onCaptionsStopped(why);
@@ -129,11 +169,43 @@ final class CaptionController {
                 recognizer.setRecognitionListener(callbacks);
             }
             startedAt = SystemClock.elapsedRealtime();
-            recognizer.startListening(request());
-        } catch (RuntimeException e) {
+            Intent request = request();
+            if (canFeed && onPhone) feed(request);
+            SdkLog.log("captions: listening " + (mic != null ? "without breaks" : "phrase by phrase"));
+            recognizer.startListening(request);
+        } catch (IOException | RuntimeException e) {
             SdkLog.error("captions: could not start the recogniser", e);
             stop("This phone's speech engine would not start.");
         }
+    }
+
+    /** Adds our own microphone recording to the request, as one endless sentence stream. */
+    private void feed(Intent request) throws IOException {
+        if (Build.VERSION.SDK_INT < 33) return;
+        dropMic();
+        heardWords = false;
+        mic = new MicFeed();
+        request.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, mic.audio())
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, MicFeed.ENCODING)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, MicFeed.SAMPLE_RATE)
+                .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                        RecognizerIntent.EXTRA_AUDIO_SOURCE);
+        mic.start();
+        main.removeCallbacks(deafCheck);
+        main.postDelayed(deafCheck, DEAF_CHECK_MS);
+    }
+
+    private void dropMic() {
+        main.removeCallbacks(deafCheck);
+        if (mic != null) mic.finish();
+        mic = null;
+    }
+
+    private void stopFeeding(String why) {
+        SdkLog.warn("captions: listening phrase by phrase from now on (" + why + ")");
+        canFeed = false;
+        dropRecognizer();
     }
 
     private Intent request() {
@@ -159,6 +231,7 @@ final class CaptionController {
     }
 
     private void dropRecognizer() {
+        dropMic();
         if (recognizer == null) return;
         try {
             recognizer.cancel();
@@ -184,6 +257,8 @@ final class CaptionController {
             String text = best(partial);
             if (!running || text.isEmpty()) return;
             failures = 0;
+            feedFailures = 0;
+            heardWords = true;
             window.setLive(text);
             showSoon();
         }
@@ -196,6 +271,24 @@ final class CaptionController {
             // Some engines send an empty final result after good partial ones.
             if (text.isEmpty()) window.finishLive(); else window.finish(text);
             showSoon();
+            listenAgain(50);
+        }
+
+        /** One finished sentence while we feed the engine; it keeps listening. */
+        @Override
+        public void onSegmentResults(@NonNull Bundle results) {
+            if (!running) return;
+            String text = best(results);
+            failures = 0;
+            if (text.isEmpty()) window.finishLive(); else window.finish(text);
+            showSoon();
+        }
+
+        @Override
+        public void onEndOfSegmentedSession() {
+            if (!running) return;
+            window.finishLive();
+            dropMic();
             listenAgain(50);
         }
 
@@ -222,6 +315,19 @@ final class CaptionController {
 
     private void handleError(int error) {
         window.finishLive();
+        boolean fed = mic != null;
+        dropMic();
+        if (fed && !heardWords && refusesOurRecording(error)) {
+            // Once can be a hiccup from the last session; twice is how this engine is.
+            if (++feedFailures >= 2) {
+                stopFeeding("speech error " + error);
+            } else {
+                SdkLog.warn("captions: speech error " + error + ", trying again");
+                dropRecognizer();
+            }
+            listenAgain(400);
+            return;
+        }
         switch (error) {
             case SpeechRecognizer.ERROR_NO_MATCH:
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
@@ -259,6 +365,23 @@ final class CaptionController {
         listenAgain(500L * failures);
     }
 
+    /** Whether an error right after starting means the engine can't use {@link MicFeed}. */
+    private boolean refusesOurRecording(int error) {
+        long age = SystemClock.elapsedRealtime() - startedAt;
+        switch (error) {
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                return false;
+            case SpeechRecognizer.ERROR_NO_MATCH:
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                return age < 1000; // later it only means nobody is talking
+            default:
+                return age < 5000;
+        }
+    }
+
     private void downloadSpeechPack() {
         if (Build.VERSION.SDK_INT < 33 || recognizer == null) {
             stop("This phone has no speech pack for its language.");
@@ -271,10 +394,12 @@ final class CaptionController {
                 return;
             }
             listener.onCaptionStatus("Getting your phone's speech pack. This happens once.");
+            main.postDelayed(downloadStuck, DOWNLOAD_SILENCE_MS);
             recognizer.triggerModelDownload(request(), context.getMainExecutor(),
                     new ModelDownloadListener() {
                         @Override
                         public void onProgress(int percent) {
+                            main.removeCallbacks(downloadStuck);
                             if (running) {
                                 listener.onCaptionStatus(
                                         "Getting your phone's speech pack: " + percent + "%");
@@ -283,6 +408,7 @@ final class CaptionController {
 
                         @Override
                         public void onSuccess() {
+                            main.removeCallbacks(downloadStuck);
                             dropRecognizer();
                             listenAgain(300);
                         }
